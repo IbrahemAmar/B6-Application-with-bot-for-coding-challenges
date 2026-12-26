@@ -29,6 +29,44 @@ const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
+// OpenAI retires old models: https://developers.openai.com/api/docs/deprecations
+const AI_MODEL = 'gpt-6-luna';
+
+const STRING = { type: 'string' };
+const objectOf = (properties) => ({
+  type: 'object',
+  properties,
+  required: Object.keys(properties),
+  additionalProperties: false,
+});
+
+// The exact shape of each AI answer. OpenAI guarantees that the reply matches it.
+const CHALLENGE = objectOf({
+  title: STRING,
+  description: STRING,
+  solutionCode: STRING,
+  starterCode: STRING,
+  testCases: { type: 'array', items: objectOf({ input: STRING, expectedOutput: STRING }) },
+  hints: { type: 'array', items: STRING },
+});
+const SOLUTION = objectOf({ solutionCode: STRING, explanation: STRING });
+const VERDICT = objectOf({
+  passed: { type: 'boolean' },
+  feedback: STRING,
+  betterSolution: STRING,
+  improvementTips: STRING,
+});
+
+const askAI = async (name, schema, messages) => {
+  const response = await openai.chat.completions.create({
+    model: AI_MODEL,
+    reasoning_effort: 'low',
+    response_format: { type: 'json_schema', json_schema: { name, schema, strict: true } },
+    messages,
+  });
+  return JSON.parse(response.choices[0].message.content);
+};
+
 const createXPMap = () => {
   const xp = new Map();
   TOPIC_LEVELS.forEach(level => xp.set(level, 0));
@@ -309,10 +347,7 @@ app.post('/api/generate-challenge', requireLogin, async (req, res) => {
       levelToUse = 'Intermediate';
     }
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-3.5-turbo-1106",
-      response_format: { type: "json_object" },
-      messages: [
+    const challenge = await askAI('challenge', CHALLENGE, [
       {
         role: "system",
         content: `You are a coding interview generator. Return a JSON object with these exact fields:
@@ -327,25 +362,7 @@ app.post('/api/generate-challenge', requireLogin, async (req, res) => {
         role: "user",
         content: `Generate a ${levelToUse} level coding challenge for ${topic} in ${language}.`
       }
-      ]
-      // messages: [
-      //   {
-      //     role: "system",
-      //     content: `You are a coding interview generator. Return JSON object with: 
-      //     title, 
-      //     description, 
-      //     starterCode (This must contain ONLY the function signature and a 'pass' or return statement. DO NOT implement the solution logic here.), 
-      //     testCases (array of 3 objects with 'input' and 'expectedOutput'), 
-      //     and hints (array of 3 strings).`
-      //   },
-      //   {
-      //     role: "user",
-      //     content: `Generate a ${levelToUse} level coding challenge for ${topic} in ${language}.`
-      //   }
-      // ]
-    });
-
-    const challenge = JSON.parse(response.choices[0].message.content);
+    ]);
     res.json({ ...challenge, generatedLevel: levelToUse });
 
   } catch (error) {
@@ -384,16 +401,10 @@ app.post('/api/forfeit', requireLogin, async (req, res) => {
       await user.save();
     }
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-3.5-turbo-1106",
-      response_format: { type: "json_object" },
-      messages: [
+    const solutionData = await askAI('solution', SOLUTION, [
         { role: "system", content: "You are a helpful coding tutor. Return JSON: { \"solutionCode\": \"string\", \"explanation\": \"string\" }" },
         { role: "user", content: `Provide the correct ${language} solution and a brief explanation for this problem: ${problemDescription}` }
-      ]
-    });
-    
-    const solutionData = JSON.parse(response.choices[0].message.content);
+    ]);
 
     const serializedProgress = serializeTopicProgress(user.topicProgress);
     const currentEntry = serializedProgress[topic];
@@ -419,10 +430,7 @@ app.post('/api/forfeit', requireLogin, async (req, res) => {
 app.post('/api/check-solution', requireLogin, async (req, res) => {
   const { userCode, problemDescription, testCases, language = 'JavaScript' } = req.body;
   try {
-    const response = await openai.chat.completions.create({
-      model: "gpt-3.5-turbo-1106",
-      response_format: { type: "json_object" },
-      messages: [
+    const verdict = await askAI('verdict', VERDICT, [
         { 
             role: "system", 
             content: `You are a code judge. Return JSON object: 
@@ -434,12 +442,12 @@ app.post('/api/check-solution', requireLogin, async (req, res) => {
             }` 
         },
         { role: "user", content: `Language: ${language}\nProblem: ${problemDescription}\nTests: ${JSON.stringify(testCases)}\nCode: ${userCode}` }
-      ]
-    });
-    
-    res.json(JSON.parse(response.choices[0].message.content));
+    ]);
+
+    res.json(verdict);
 
   } catch (error) {
+    console.error("AI Judge Error:", error);
     res.status(500).json({ passed: false, feedback: "Error validating code." });
   }
 });
