@@ -7,6 +7,7 @@ import HistoryPage from './pages/HistoryPage';
 import SettingsPage from './pages/SettingsPage';
 import ChallengeGenerator from './components/ChallengeGenerator';
 import PeerSessionJoin from './components/PeerSessionJoin';
+import { SESSION_EXPIRED, clearToken, getToken, saveToken } from './api';
 
 const AppShell = ({
   currentView,
@@ -71,7 +72,6 @@ const AppShell = ({
             setUser={setUser}
             // Keep these for compatibility
             userPreference={user?.preference}
-            userEmail={user?.email}
             setTopicProgress={handleSetTopicProgress} 
             selectedLanguage={selectedLanguage}
             setSelectedLanguage={setSelectedLanguage}
@@ -133,7 +133,7 @@ function App() {
     const savedUser = sessionStorage.getItem('codingBotUser');
     const savedView = sessionStorage.getItem('codingBotView'); 
 
-    if (savedUser) {
+    if (savedUser && getToken()) {
       try {
         const parsedUser = JSON.parse(savedUser);
         setIsLoggedIn(true);
@@ -182,7 +182,8 @@ function App() {
   }, [isLoggedIn, location.pathname, navigate]);
 
   // --- LOGIN ---
-  const handleLogin = (userData) => {
+  const handleLogin = (userData, token) => {
+    saveToken(token);
     setIsLoggedIn(true);
     setCurrentView('generator');
 
@@ -209,10 +210,17 @@ function App() {
     setCurrentView('generator');
     setUser({ username: '', email: '', preference: 'Algorithms', topicProgress: {} });
 
+    clearToken();
     sessionStorage.removeItem('codingBotUser');
     sessionStorage.removeItem('codingBotView'); 
     navigate('/signin');
   };
+
+  // The server refused our token (see api.js): sign out so the user can sign in again
+  useEffect(() => {
+    window.addEventListener(SESSION_EXPIRED, handleLogout);
+    return () => window.removeEventListener(SESSION_EXPIRED, handleLogout);
+  });
 
   const handleToggleTheme = () => {
     const nextTheme = theme === 'dark' ? 'light' : 'dark';

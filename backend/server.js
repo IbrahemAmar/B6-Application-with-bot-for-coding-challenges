@@ -8,6 +8,7 @@ const OpenAI = require("openai");
 
 const User = require('./models/User');
 const { isHashed, passwordProblem, hashPassword, verifyPassword } = require('./passwords');
+const { createToken, requireLogin } = require('./auth');
 
 const app = express();
 const PORT = process.env.PORT || 5000;;
@@ -196,7 +197,7 @@ app.post('/api/register', async (req, res) => {
     });
 
     await newUser.save();
-    res.status(201).json({ message: "User created!" });
+    res.status(201).json({ message: "User created!", token: createToken(newUser) });
   } catch (error) {
     res.status(500).json({ message: "Error", error: error.message });
   }
@@ -236,6 +237,7 @@ app.post('/api/login', async (req, res) => {
 
     res.json({
       message: "Login Successful",
+      token: createToken(user),
       user: {
         username: user.username,
         email: user.email,
@@ -254,12 +256,10 @@ app.post('/api/login', async (req, res) => {
 });
 
 // ✅ FIX 2: UPDATE PREFERENCE
-app.put('/api/user/update', async (req, res) => {
+app.put('/api/user/update', requireLogin, async (req, res) => {
   try {
-    const { email, preference } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "User not found" });
-
+    const { preference } = req.body;
+    const user = req.user;
     const preferenceTopic = preference || user.preference || 'Algorithms';
     user.preference = preferenceTopic;
 
@@ -293,13 +293,11 @@ app.put('/api/user/update', async (req, res) => {
 // --------------------
 
 // 1. GENERATE
-app.post('/api/generate-challenge', async (req, res) => {
-  const { topic, email, language = 'JavaScript' } = req.body;
+app.post('/api/generate-challenge', requireLogin, async (req, res) => {
+  const { topic, language = 'JavaScript' } = req.body;
 
   try {
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ error: "User not found" });
-
+    const user = req.user;
     const { entry, updated } = ensureTopicProgress(user, topic);
     if (updated) {
       await user.save();
@@ -359,13 +357,11 @@ app.post('/api/generate-challenge', async (req, res) => {
 // --------------------
 // 2. FORFEIT (Placement Fail / Downgrade)
 // --------------------
-app.post('/api/forfeit', async (req, res) => {
-  const { email, topic, problemDescription, language = 'JavaScript' } = req.body;
+app.post('/api/forfeit', requireLogin, async (req, res) => {
+  const { topic, problemDescription, language = 'JavaScript' } = req.body;
 
   try {
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "User not found" });
-
+    const user = req.user;
     const { entry } = ensureTopicProgress(user, topic);
     let currentLevel = entry.level || DEFAULT_LEVEL;
     let newLevel = currentLevel;
@@ -420,7 +416,7 @@ app.post('/api/forfeit', async (req, res) => {
 // --------------------
 // 3. CHECK SOLUTION
 // --------------------
-app.post('/api/check-solution', async (req, res) => {
+app.post('/api/check-solution', requireLogin, async (req, res) => {
   const { userCode, problemDescription, testCases, language = 'JavaScript' } = req.body;
   try {
     const response = await openai.chat.completions.create({
@@ -449,12 +445,10 @@ app.post('/api/check-solution', async (req, res) => {
 });
 
 // 4. SOLVE & SAVE (Placement Success / Promotion)
-app.post('/api/solve', async (req, res) => {
+app.post('/api/solve', requireLogin, async (req, res) => {
   try {
-    const { email, title, difficulty, score, duration, topic, challengeId, language } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: "User not found" });
-
+    const { title, difficulty, score, duration, topic, challengeId, language } = req.body;
+    const user = req.user;
     const { entry } = ensureTopicProgress(user, topic);
 
     const alreadySolved = challengeId
@@ -530,10 +524,8 @@ app.post('/api/solve', async (req, res) => {
 // --------------------
 // HISTORY
 // --------------------
-app.get('/api/history/:email', async (req, res) => {
-  const user = await User.findOne({ email: req.params.email });
-  if (user) res.json([...user.history].reverse());
-  else res.status(404).json({ message: "Not found" });
+app.get('/api/history', requireLogin, (req, res) => {
+  res.json([...req.user.history].reverse());
 });
 
 // --------------------

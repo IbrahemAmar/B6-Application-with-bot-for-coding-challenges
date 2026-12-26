@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { apiFetch } from '../api';
 
 const HistoryPage = ({ userEmail }) => {
   const [historyData, setHistoryData] = useState([]);
@@ -12,7 +13,7 @@ const HistoryPage = ({ userEmail }) => {
     setLoading(true);
     setError('');
 
-    fetch(`https://b6-application-with-bot-for-coding.onrender.com/api/history/${userEmail}`)
+    apiFetch('/api/history')
       .then(res => {
         if (!res.ok) {
           throw new Error('Failed to fetch history');
