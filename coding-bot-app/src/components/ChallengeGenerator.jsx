@@ -114,7 +114,7 @@ const ChallengeGenerator = ({
       setTimerActive(true);
 
     } catch (err) { console.error(err); alert("Failed to generate."); }
-    setLoading(false);
+    finally { setLoading(false); }
   };
 
   // --- 2. REVEAL HINT ---
