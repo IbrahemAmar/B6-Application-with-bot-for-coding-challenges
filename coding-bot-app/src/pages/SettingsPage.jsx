@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { apiFetch } from '../api';
 
 const SettingsPage = ({ userEmail, userPreference, setUserPreference, setTopicProgress }) => {
   // Local state for the dropdown
@@ -11,11 +12,10 @@ const SettingsPage = ({ userEmail, userPreference, setUserPreference, setTopicPr
     setMessage('');
 
     try {
-      const res = await fetch('https://b6-application-with-bot-for-coding.onrender.com/api/user/update', {
+      const res = await apiFetch('/api/user/update', {
         method: 'PUT', // ✅ Method must be PUT
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: userEmail,
           preference: selectedPref
         }),
       });

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import PublicHeader from '../components/PublicHeader';
+import { apiFetch } from '../api';
 
 const AuthPage = ({ mode = 'signin', onLogin, theme, onToggleTheme }) => {
   const isSignup = mode === 'signup';
@@ -18,7 +19,7 @@ const AuthPage = ({ mode = 'signin', onLogin, theme, onToggleTheme }) => {
   // --- LOGIN LOGIC ---
   const handleLoginSubmit = async () => {
     try {
-      const response = await fetch('https://b6-application-with-bot-for-coding.onrender.com/api/login', {
+      const response = await apiFetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -30,7 +31,7 @@ const AuthPage = ({ mode = 'signin', onLogin, theme, onToggleTheme }) => {
       const data = await response.json();
 
       if (response.ok) {
-        onLogin(data.user); 
+        onLogin(data.user, data.token); 
       } else {
         alert("❌ Login Failed: " + data.message);
       }
@@ -44,7 +45,7 @@ const AuthPage = ({ mode = 'signin', onLogin, theme, onToggleTheme }) => {
   const handleRegister = async () => {
     try {
       // ✅ FIX 1: removed 'level' from body. The backend now defaults to 'Initial' automatically.
-      const response = await fetch('https://b6-application-with-bot-for-coding.onrender.com/api/register', {
+      const response = await apiFetch('/api/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -72,7 +73,7 @@ const AuthPage = ({ mode = 'signin', onLogin, theme, onToggleTheme }) => {
                 xp: { Beginner: 0, Intermediate: 0, Advanced: 0 },
               },
             },
-        }); 
+        }, data.token); 
       } else {
         alert("❌ Registration Failed: " + data.message);
       }

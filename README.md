@@ -43,6 +43,7 @@ Create a `.env` file in `backend/`:
 ```
 MONGO_URI=your_mongodb_connection_string
 OPENAI_API_KEY=your_openai_api_key
+JWT_SECRET=a_long_random_string
 PORT=5000
 ```
 
@@ -67,6 +68,7 @@ http://localhost:5173
 Backend (`backend/.env`):
 - `MONGO_URI`: MongoDB connection string
 - `OPENAI_API_KEY`: OpenAI API key for challenge generation and evaluation
+- `JWT_SECRET`: Signs login tokens; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Changing it signs everyone out.
 - `PORT`: Optional; defaults to 5000 if not set
 
 Frontend:
@@ -105,6 +107,9 @@ Frontend:
 - WebRTC signaling is provided by the backend and is used only for session setup; data flows over P2P channels.
 - XP and difficulty logic are topic-scoped; avoid introducing global difficulty or XP to keep consistency.
 
+## Login Tokens
+Signing up or in returns a signed token that lasts 7 days (`backend/auth.js`). The frontend sends it with each request (`src/api.js`), and the server takes the user from the token, never from an email in the request.
+
 ## Passwords
 Passwords are stored as bcrypt hashes, never as plain text (`backend/passwords.js`). A database from before this change needs a one-time conversion, run from `backend/` after deploying:
 ```
@@ -128,7 +133,7 @@ cp .env.example .env
 ```
 *(In PowerShell: `Copy-Item .env.example .env`)*
 
-Set your real `OPENAI_API_KEY` and keep `MONGO_URI=mongodb://db:27017/codebot_arena`. Never commit `.env` or `backend/env`.
+Set your real `OPENAI_API_KEY`, set `JWT_SECRET` to a long random string (`.env.example` shows how to generate one), and keep `MONGO_URI=mongodb://db:27017/codebot_arena`. Never commit `.env` or `backend/env`.
 
 ### One-Command Startup
 ```bash

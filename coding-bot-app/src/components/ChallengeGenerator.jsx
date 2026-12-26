@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PeerSessionHost from './PeerSessionHost';
+import { apiFetch } from '../api';
 
 const ChallengeGenerator = ({
   user,             // ✅ NEW: Receive full user object
   setUser,          // ✅ NEW: Receive setter to update Navbar
   userPreference,
-  userEmail,
   setTopicProgress,
   selectedLanguage,
   setSelectedLanguage,
@@ -94,12 +94,11 @@ const ChallengeGenerator = ({
     setHintsRevealed(0); 
     
     try {
-      const res = await fetch('https://b6-application-with-bot-for-coding.onrender.com/api/generate-challenge' , {
+      const res = await apiFetch('/api/generate-challenge' , {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           topic: userPreference,
-          email: userEmail,
           language: selectedLanguage,
         }),
       });
@@ -134,11 +133,10 @@ const ChallengeGenerator = ({
   const handleForfeit = async () => {
     if (!window.confirm("Are you sure? Failing the assessment starts you at 0 Bonus XP.")) return;
     try {
-        const res = await fetch('https://b6-application-with-bot-for-coding.onrender.com/api/forfeit', {
+        const res = await apiFetch('/api/forfeit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
-                email: userEmail, 
                 topic: userPreference,
                 problemDescription: challenge.description,
                 language: selectedLanguage,
@@ -174,7 +172,7 @@ const ChallengeGenerator = ({
     setSuccessData(null);
 
     try {
-      const res = await fetch('https://b6-application-with-bot-for-coding.onrender.com/api/check-solution', {
+      const res = await apiFetch('/api/check-solution', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -203,11 +201,10 @@ const ChallengeGenerator = ({
         const penalty = hintsRevealed * 5;
         points = Math.max(0, points - penalty); 
 
-        const solveRes = await fetch('https://b6-application-with-bot-for-coding.onrender.com/api/solve', {
+        const solveRes = await apiFetch('/api/solve', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            email: userEmail,
             title: challenge.title, 
             difficulty: generatedLevel,
             score: points,
