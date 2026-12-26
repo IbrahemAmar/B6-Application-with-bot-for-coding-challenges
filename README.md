@@ -104,3 +104,38 @@ Frontend:
 - Backend API runs on port 5000 by default; the frontend expects it at `http://localhost:5000`.
 - WebRTC signaling is provided by the backend and is used only for session setup; data flows over P2P channels.
 - XP and difficulty logic are topic-scoped; avoid introducing global difficulty or XP to keep consistency.
+
+## Docker (One-Command Setup)
+
+### Prerequisites
+- **Docker Desktop** running with **Docker Compose** (`docker compose version`)
+- An **OpenAI API key** (`OPENAI_API_KEY`)
+
+### Environment Setup
+Copy `.env.example` to `.env` at the repo root (or export `OPENAI_API_KEY` in your shell session before starting):
+```bash
+cp .env.example .env
+```
+*(In PowerShell: `Copy-Item .env.example .env`)*
+
+Set your real `OPENAI_API_KEY` and keep `MONGO_URI=mongodb://db:27017/codebot_arena`. Never commit `.env` or `backend/env`.
+
+### One-Command Startup
+```bash
+docker compose up --build -d
+```
+
+### Ports and Persistence
+- `frontend`: `8080:80` (`http://localhost:8080`)
+- `backend`: `5000:5000` (`http://localhost:5000`)
+- `db`: `27017:27017` (MongoDB 7)
+- **Persistence:** Named volume `mongo_data` (`/data/db`) preserves database data across restarts and `docker compose down`.
+
+### Cleanup
+```bash
+docker compose down
+```
+To wipe database data as well (removes `mongo_data`):
+```bash
+docker compose down -v
+```
