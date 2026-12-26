@@ -1,0 +1,9 @@
+node_modules
+**/node_modules
+.git
+.env
+backend/env
+backend/.env
+coding-bot-app/dist
+dist
+npm-debug.log*
