@@ -134,6 +134,7 @@ const AuthPage = ({ mode = 'signin', onLogin, theme, onToggleTheme }) => {
                   onChange={handleChange}
                   type="text"
                   placeholder="Full name"
+                  required
                   className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 shadow-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
                 />
               )}
@@ -142,6 +143,7 @@ const AuthPage = ({ mode = 'signin', onLogin, theme, onToggleTheme }) => {
                 onChange={handleChange}
                 type="email"
                 placeholder="Email"
+                required
                 className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 shadow-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
               />
               <input
@@ -149,6 +151,7 @@ const AuthPage = ({ mode = 'signin', onLogin, theme, onToggleTheme }) => {
                 onChange={handleChange}
                 type="password"
                 placeholder="Password"
+                required
                 className="w-full rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-700 shadow-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100"
               />
               {isSignup && (
