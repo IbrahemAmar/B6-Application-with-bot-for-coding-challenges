@@ -7,6 +7,7 @@ require('dotenv').config();
 const OpenAI = require("openai");
 
 const User = require('./models/User');
+const { isHashed, passwordProblem, hashPassword, verifyPassword } = require('./passwords');
 
 const app = express();
 const PORT = process.env.PORT || 5000;;
@@ -168,6 +169,9 @@ mongoose.connect(process.env.MONGO_URI)
 app.post('/api/register', async (req, res) => {
   try {
     const { username, email, password, preference } = req.body;
+    const problem = passwordProblem(password);
+    if (problem) return res.status(400).json({ message: problem });
+
     const existingUser = await User.findOne({ email });
     if (existingUser) return res.status(400).json({ message: "User already exists" });
 
@@ -181,7 +185,8 @@ app.post('/api/register', async (req, res) => {
     });
 
     const newUser = new User({
-      username, email, password,
+      username, email,
+      password: await hashPassword(password),
       level: DEFAULT_LEVEL, // Always 'Initial'
       preference: preferenceTopic,
       topicLevels: {},
@@ -201,7 +206,14 @@ app.post('/api/login', async (req, res) => {
   try {
     const { email, password } = req.body;
     const user = await User.findOne({ email });
-    if (!user || user.password !== password) return res.status(400).json({ message: "Invalid credentials" });
+    if (!user || !(await verifyPassword(password, user.password))) {
+      return res.status(400).json({ message: "Invalid credentials" });
+    }
+
+    // Account from before passwords were hashed: replace the plain text (saved below)
+    if (!isHashed(user.password)) {
+      user.password = await hashPassword(password);
+    }
 
     // Auto-fix for legacy 'Beginner' users with 0 XP -> Move to Initial
     if ((user.level === 'Beginner' || !user.level) && user.xp === 0) {

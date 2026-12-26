@@ -105,6 +105,16 @@ Frontend:
 - WebRTC signaling is provided by the backend and is used only for session setup; data flows over P2P channels.
 - XP and difficulty logic are topic-scoped; avoid introducing global difficulty or XP to keep consistency.
 
+## Passwords
+Passwords are stored as bcrypt hashes, never as plain text (`backend/passwords.js`). A database from before this change needs a one-time conversion, run from `backend/` after deploying:
+```
+npm run hash-passwords -- --dry-run
+npm run hash-passwords
+```
+The first command only counts plain-text accounts; the second converts them.
+
+Run the backend tests with `npm test`.
+
 ## Docker (One-Command Setup)
 
 ### Prerequisites
