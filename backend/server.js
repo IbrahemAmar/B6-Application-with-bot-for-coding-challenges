@@ -33,10 +33,17 @@ const ai = new OpenAI({
   baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
   // Without a key the library throws here, which would take sign-in and history down too.
   apiKey: process.env.GEMINI_API_KEY || 'not-set',
+  // The library's default is 10 minutes and 2 retries, which looks like a frozen page.
+  // askAI moves on to the next model instead of retrying the same one.
+  timeout: 25_000,
+  maxRetries: 0,
 });
 
 // Google retires old models: https://ai.google.dev/gemini-api/docs/deprecations
-const AI_MODEL = 'gemini-3.8-flash';
+// Tried in order. Free models are often too busy (503), and each has its own usage limit (429).
+const AI_MODELS = ['gemini-helium', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+// A bad request or a bad key fails the same way on every model.
+const SAME_ON_EVERY_MODEL = [400, 401, 403];
 
 const STRING = { type: 'string' };
 const objectOf = (properties) => ({
@@ -64,13 +71,32 @@ const VERDICT = objectOf({
 });
 
 const askAI = async (name, schema, messages) => {
-  const response = await ai.chat.completions.create({
-    model: AI_MODEL,
-    reasoning_effort: 'low',
-    response_format: { type: 'json_schema', json_schema: { name, schema, strict: true } },
-    messages,
-  });
-  return JSON.parse(response.choices[0].message.content);
+  let lastError;
+  for (const model of AI_MODELS) {
+    try {
+      const response = await ai.chat.completions.create({
+        model,
+        reasoning_effort: 'low',
+        response_format: { type: 'json_schema', json_schema: { name, schema, strict: true } },
+        messages,
+      });
+      return JSON.parse(response.choices[0].message.content);
+    } catch (error) {
+      console.warn(`${model} failed: ${error.message}`);
+      lastError = error;
+      if (SAME_ON_EVERY_MODEL.includes(error.status)) break;
+    }
+  }
+  throw lastError;
+};
+
+// What to tell the user when askAI fails. The full error goes to the server log.
+const aiProblem = (error) => {
+  if (error instanceof OpenAI.APIConnectionTimeoutError) return 'The AI took too long to answer. Please try again.';
+  if (error.status === 429) return 'The free AI limit is used up for now. Please try again later.';
+  if (error.status >= 500) return 'The AI service is busy. Please try again in a minute.';
+  if (error.status) return 'The AI service refused the request. The server log has the reason.';
+  return 'Something went wrong while asking the AI. Please try again.';
 };
 
 const createXPMap = () => {
@@ -373,7 +399,7 @@ app.post('/api/generate-challenge', requireLogin, async (req, res) => {
 
   } catch (error) {
     console.error("AI Generation Error:", error);
-    res.status(500).json({ error: "Failed to generate challenge" });
+    res.status(500).json({ error: aiProblem(error) });
   }
 });
 
@@ -454,7 +480,7 @@ app.post('/api/check-solution', requireLogin, async (req, res) => {
 
   } catch (error) {
     console.error("AI Judge Error:", error);
-    res.status(500).json({ passed: false, feedback: "Error validating code." });
+    res.status(500).json({ passed: false, feedback: `Your code was not checked. ${aiProblem(error)}` });
   }
 });
 
