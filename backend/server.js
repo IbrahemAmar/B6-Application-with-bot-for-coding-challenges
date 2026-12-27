@@ -33,6 +33,9 @@ const ai = new OpenAI({
   baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
   // Without a key the library throws here, which would take sign-in and history down too.
   apiKey: process.env.GEMINI_API_KEY || 'not-set',
+  // The library's default is 10 minutes and 2 retries, which looks like a frozen page.
+  timeout: 30_000,
+  maxRetries: 1,
 });
 
 // Google retires old models: https://ai.google.dev/gemini-api/docs/deprecations
@@ -71,6 +74,15 @@ const askAI = async (name, schema, messages) => {
     messages,
   });
   return JSON.parse(response.choices[0].message.content);
+};
+
+// What to tell the user when askAI fails. The full error goes to the server log.
+const aiProblem = (error) => {
+  if (error instanceof OpenAI.APIConnectionTimeoutError) return 'The AI took too long to answer. Please try again.';
+  if (error.status === 429) return 'The free AI limit is used up for now. Please try again later.';
+  if (error.status >= 500) return 'The AI service is busy. Please try again in a minute.';
+  if (error.status) return 'The AI service refused the request. The server log has the reason.';
+  return 'Something went wrong while asking the AI. Please try again.';
 };
 
 const createXPMap = () => {
@@ -373,7 +385,7 @@ app.post('/api/generate-challenge', requireLogin, async (req, res) => {
 
   } catch (error) {
     console.error("AI Generation Error:", error);
-    res.status(500).json({ error: "Failed to generate challenge" });
+    res.status(500).json({ error: aiProblem(error) });
   }
 });
 
@@ -454,7 +466,7 @@ app.post('/api/check-solution', requireLogin, async (req, res) => {
 
   } catch (error) {
     console.error("AI Judge Error:", error);
-    res.status(500).json({ passed: false, feedback: "Error validating code." });
+    res.status(500).json({ passed: false, feedback: `Your code was not checked. ${aiProblem(error)}` });
   }
 });
 
