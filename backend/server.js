@@ -34,12 +34,16 @@ const ai = new OpenAI({
   // Without a key the library throws here, which would take sign-in and history down too.
   apiKey: process.env.GEMINI_API_KEY || 'not-set',
   // The library's default is 10 minutes and 2 retries, which looks like a frozen page.
-  timeout: 30_000,
-  maxRetries: 1,
+  // askAI moves on to the next model instead of retrying the same one.
+  timeout: 25_000,
+  maxRetries: 0,
 });
 
 // Google retires old models: https://ai.google.dev/gemini-api/docs/deprecations
-const AI_MODEL = 'gemini-3.8-flash';
+// Tried in order. Free models are often too busy (503), and each has its own usage limit (429).
+const AI_MODELS = ['gemini-helium', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+// A bad request or a bad key fails the same way on every model.
+const SAME_ON_EVERY_MODEL = [400, 401, 403];
 
 const STRING = { type: 'string' };
 const objectOf = (properties) => ({
@@ -67,13 +71,23 @@ const VERDICT = objectOf({
 });
 
 const askAI = async (name, schema, messages) => {
-  const response = await ai.chat.completions.create({
-    model: AI_MODEL,
-    reasoning_effort: 'low',
-    response_format: { type: 'json_schema', json_schema: { name, schema, strict: true } },
-    messages,
-  });
-  return JSON.parse(response.choices[0].message.content);
+  let lastError;
+  for (const model of AI_MODELS) {
+    try {
+      const response = await ai.chat.completions.create({
+        model,
+        reasoning_effort: 'low',
+        response_format: { type: 'json_schema', json_schema: { name, schema, strict: true } },
+        messages,
+      });
+      return JSON.parse(response.choices[0].message.content);
+    } catch (error) {
+      console.warn(`${model} failed: ${error.message}`);
+      lastError = error;
+      if (SAME_ON_EVERY_MODEL.includes(error.status)) break;
+    }
+  }
+  throw lastError;
 };
 
 // What to tell the user when askAI fails. The full error goes to the server log.
