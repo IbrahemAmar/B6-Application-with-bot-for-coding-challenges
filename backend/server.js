@@ -23,14 +23,20 @@ const PROMOTION_THRESHOLDS = {
 };
 
 // --------------------
-// OPENAI CONFIGURATION
+// AI CONFIGURATION
 // --------------------
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+// Gemini accepts requests in OpenAI's format, so the OpenAI library works with Google's address.
+if (!process.env.GEMINI_API_KEY) {
+  console.warn('⚠️ GEMINI_API_KEY is not set: AI challenges will fail');
+}
+const ai = new OpenAI({
+  baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+  // Without a key the library throws here, which would take sign-in and history down too.
+  apiKey: process.env.GEMINI_API_KEY || 'not-set',
 });
 
-// OpenAI retires old models: https://developers.openai.com/api/docs/deprecations
-const AI_MODEL = 'gpt-6-luna';
+// Google retires old models: https://ai.google.dev/gemini-api/docs/deprecations
+const AI_MODEL = 'gemini-3.8-flash';
 
 const STRING = { type: 'string' };
 const objectOf = (properties) => ({
@@ -40,7 +46,7 @@ const objectOf = (properties) => ({
   additionalProperties: false,
 });
 
-// The exact shape of each AI answer. OpenAI guarantees that the reply matches it.
+// The exact shape of each AI answer. Gemini is told to reply in this shape.
 const CHALLENGE = objectOf({
   title: STRING,
   description: STRING,
@@ -58,7 +64,7 @@ const VERDICT = objectOf({
 });
 
 const askAI = async (name, schema, messages) => {
-  const response = await openai.chat.completions.create({
+  const response = await ai.chat.completions.create({
     model: AI_MODEL,
     reasoning_effort: 'low',
     response_format: { type: 'json_schema', json_schema: { name, schema, strict: true } },

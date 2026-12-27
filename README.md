@@ -17,7 +17,7 @@ Key ideas:
 - Backend: Node.js, Express
 - Database: MongoDB (Mongoose)
 - Real-time: WebRTC (P2P data channels), WebSocket signaling (`ws`)
-- AI Integration: OpenAI SDK (backend)
+- AI Integration: Gemini API, called through the OpenAI SDK (backend)
 
 ## Prerequisites
 - Node.js (recommended v18+)
@@ -42,7 +42,7 @@ npm install
 Create a `.env` file in `backend/`:
 ```
 MONGO_URI=your_mongodb_connection_string
-OPENAI_API_KEY=your_openai_api_key
+GEMINI_API_KEY=your_gemini_api_key
 JWT_SECRET=a_long_random_string
 PORT=5000
 ```
@@ -67,7 +67,7 @@ http://localhost:5173
 ## Environment Variables
 Backend (`backend/.env`):
 - `MONGO_URI`: MongoDB connection string
-- `OPENAI_API_KEY`: OpenAI API key for challenge generation and evaluation
+- `GEMINI_API_KEY`: Gemini API key for challenge generation and evaluation. The [free tier](https://aistudio.google.com/apikey) is enough. Google may use free-tier content to improve its products.
 - `JWT_SECRET`: Signs login tokens; at least 32 random characters. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Changing it signs everyone out.
 - `PORT`: Optional; defaults to 5000 if not set
 
@@ -124,16 +124,16 @@ Run the backend tests with `npm test`.
 
 ### Prerequisites
 - **Docker Desktop** running with **Docker Compose** (`docker compose version`)
-- An **OpenAI API key** (`OPENAI_API_KEY`)
+- A free **Gemini API key** (`GEMINI_API_KEY`) from [Google AI Studio](https://aistudio.google.com/apikey)
 
 ### Environment Setup
-Copy `.env.example` to `.env` at the repo root (or export `OPENAI_API_KEY` in your shell session before starting):
+Copy `.env.example` to `.env` at the repo root (or export `GEMINI_API_KEY` in your shell session before starting):
 ```bash
 cp .env.example .env
 ```
 *(In PowerShell: `Copy-Item .env.example .env`)*
 
-Set your real `OPENAI_API_KEY`, set `JWT_SECRET` to a long random string (`.env.example` shows how to generate one), and keep `MONGO_URI=mongodb://db:27017/codebot_arena`. Never commit `.env` or `backend/env`.
+Set your real `GEMINI_API_KEY`, set `JWT_SECRET` to a long random string (`.env.example` shows how to generate one), and keep `MONGO_URI=mongodb://db:27017/codebot_arena`. Never commit `.env` or `backend/env`.
 
 ### One-Command Startup
 ```bash
