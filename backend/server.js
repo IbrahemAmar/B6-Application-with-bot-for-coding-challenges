@@ -41,7 +41,7 @@ const ai = new OpenAI({
 
 // Google retires old models: https://ai.google.dev/gemini-api/docs/deprecations
 // Tried in order. Free models are often too busy (503), and each has its own usage limit (429).
-const AI_MODELS = ['gemini-helium', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const AI_MODELS = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-3.8-flash'];
 // A bad request or a bad key fails the same way on every model.
 const SAME_ON_EVERY_MODEL = [400, 401, 403];
 
